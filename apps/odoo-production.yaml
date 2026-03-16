@@ -1,0 +1,51 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: odoo-production
+  namespace: argocd
+  labels:
+    environment: production
+    app: odoo-hospital
+  annotations:
+    notifications.argoproj.io/subscribe.on-sync-succeeded.slack: devops-alerts
+    notifications.argoproj.io/subscribe.on-sync-failed.slack: devops-alerts
+    notifications.argoproj.io/subscribe.on-sync-failed.email: ops-team
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: odoo-hospital
+
+  sources:
+    - repoURL: https://github.com/m-greeballah/odoo-18-hospital-demo.git
+      targetRevision: main
+      path: helm/odoo-hospital
+      helm:
+        releaseName: odoo-hospital
+        valueFiles:
+          - $values/environments/values-production.yaml
+        parameters:
+          - name: odoo.image.tag
+            value: latest          # CI pins this to v1.x.x on release
+    - repoURL: https://github.com/m-greeballah/odoo18-gitops.git
+      targetRevision: main
+      ref: values
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: odoo-production
+
+  syncPolicy:
+    # NO automated sync — production requires a human to approve in ArgoCD UI
+    syncOptions:
+      - CreateNamespace=true
+      - PrunePropagationPolicy=foreground
+      - PruneLast=true
+      - ServerSideApply=true
+    retry:
+      limit: 2
+      backoff:
+        duration: 60s
+        factor: 2
+        maxDuration: 5m
+
+  revisionHistoryLimit: 20

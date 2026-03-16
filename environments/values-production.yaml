@@ -1,0 +1,64 @@
+# =============================================================
+# environments/values-production.yaml  (odoo-gitops repo)
+# Overrides for the PRODUCTION environment
+# Tracks: git tags v*.*.* of odoo-cicd-demo
+# Sync:   MANUAL — requires human approval in ArgoCD
+# =============================================================
+
+global:
+  environment: production
+
+odoo:
+  image:
+    repository: ghcr.io/m-greeballah/odoo-18-hospital-demo
+    tag: latest          # CI pins this to a release tag e.g. v1.2.3
+    pullPolicy: IfNotPresent
+
+  replicaCount: 2        # HA — 2 pods
+
+  ingress:
+    host: odoo.local
+
+  resources:
+    requests:
+      memory: "1Gi"
+      cpu: "500m"
+    limits:
+      memory: "2Gi"
+      cpu: "2000m"
+
+  persistence:
+    size: 20Gi
+
+  livenessProbe:
+    initialDelaySeconds: 90
+    periodSeconds: 30
+    failureThreshold: 3
+
+  readinessProbe:
+    initialDelaySeconds: 60
+    periodSeconds: 15
+    failureThreshold: 3
+
+postgresql:
+  persistence:
+    size: 10Gi
+  resources:
+    requests:
+      memory: "512Mi"
+      cpu: "250m"
+    limits:
+      memory: "1Gi"
+      cpu: "1000m"
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 75
+
+secrets:
+  postgresUser: odoo
+  postgresDb: odoo
+  postgresPassword: "prod-pg-change-me"
+  odooMasterPassword: "prod-master-change-me"

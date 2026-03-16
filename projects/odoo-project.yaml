@@ -1,0 +1,68 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: odoo-hospital
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  description: "Odoo 18 Hospital Management — GitOps"
+
+  sourceRepos:
+    # GitOps repo — ArgoCD reads config from here
+    - "https://github.com/m-greeballah/odoo18-gitops.git"
+    # App repo — Helm chart lives here
+    - "https://github.com/m-greeballah/odoo-18-hospital-demo.git"
+
+  destinations:
+    - namespace: odoo-test
+      server: https://kubernetes.default.svc
+    - namespace: odoo-staging
+      server: https://kubernetes.default.svc
+    - namespace: odoo-production
+      server: https://kubernetes.default.svc
+    - namespace: argocd
+      server: https://kubernetes.default.svc
+
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+
+  namespaceResourceWhitelist:
+    - group: "apps"
+      kind: Deployment
+    - group: ""
+      kind: Service
+    - group: ""
+      kind: Secret
+    - group: ""
+      kind: PersistentVolumeClaim
+    - group: "networking.k8s.io"
+      kind: Ingress
+    - group: "autoscaling"
+      kind: HorizontalPodAutoscaler
+
+  roles:
+    - name: developer
+      description: "Read-only all envs; sync test only"
+      policies:
+        - p, proj:odoo-hospital:developer, applications, get, odoo-hospital/*, allow
+        - p, proj:odoo-hospital:developer, applications, sync, odoo-hospital/odoo-test, allow
+      groups:
+        - developers
+
+    - name: devops
+      description: "Full access to all environments"
+      policies:
+        - p, proj:odoo-hospital:devops, applications, *, odoo-hospital/*, allow
+      groups:
+        - devops
+
+  # Block production deployments between 22:00 and 06:00
+  syncWindows:
+    - kind: deny
+      schedule: "0 22 * * *"
+      duration: 8h
+      namespaces:
+        - odoo-production
+      manualSync: false

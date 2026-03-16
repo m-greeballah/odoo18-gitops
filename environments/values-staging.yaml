@@ -1,0 +1,48 @@
+# =============================================================
+# environments/values-staging.yaml  (odoo-gitops repo)
+# Overrides for the STAGING environment
+# Tracks: main branch of odoo-cicd-demo
+# Sync:   Automatic
+# =============================================================
+
+global:
+  environment: staging
+
+odoo:
+  image:
+    repository: ghcr.io/m-greeballah/odoo-18-hospital-demo
+    tag: latest          # patched by CI via ArgoCD API
+    pullPolicy: Always
+
+  replicaCount: 1
+
+  ingress:
+    host: odoo-staging.local
+
+  resources:
+    requests:
+      memory: "512Mi"
+      cpu: "200m"
+    limits:
+      memory: "1Gi"
+      cpu: "750m"
+
+  persistence:
+    size: 5Gi
+
+postgresql:
+  persistence:
+    size: 5Gi
+  resources:
+    requests:
+      memory: "256Mi"
+      cpu: "100m"
+    limits:
+      memory: "512Mi"
+      cpu: "500m"
+
+secrets:
+  postgresUser: odoo
+  postgresDb: odoo
+  postgresPassword: "staging-pg-change-me"
+  odooMasterPassword: "staging-master-change-me"

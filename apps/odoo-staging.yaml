@@ -1,0 +1,53 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: odoo-staging
+  namespace: argocd
+  labels:
+    environment: staging
+    app: odoo-hospital
+  annotations:
+    notifications.argoproj.io/subscribe.on-sync-succeeded.slack: devops-alerts
+    notifications.argoproj.io/subscribe.on-sync-failed.slack: devops-alerts
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: odoo-hospital
+
+  sources:
+    - repoURL: https://github.com/m-greeballah/odoo-18-hospital-demo.git
+      targetRevision: main
+      path: helm/odoo-hospital
+      helm:
+        releaseName: odoo-hospital
+        valueFiles:
+          - $values/environments/values-staging.yaml
+        parameters:
+          - name: odoo.image.tag
+            value: latest
+    - repoURL: https://github.com/m-greeballah/odoo18-gitops.git
+      targetRevision: main
+      ref: values
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: odoo-staging
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+      allowEmpty: false
+    syncOptions:
+      - CreateNamespace=true
+      - PrunePropagationPolicy=foreground
+      - PruneLast=true
+      - ServerSideApply=true
+    retry:
+      limit: 3
+      backoff:
+        duration: 60s
+        factor: 2
+        maxDuration: 10m
+
+  revisionHistoryLimit: 10

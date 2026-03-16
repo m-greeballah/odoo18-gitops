@@ -1,0 +1,69 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: odoo-test
+  namespace: argocd
+  labels:
+    environment: test
+    app: odoo-hospital
+  annotations:
+    notifications.argoproj.io/subscribe.on-sync-succeeded.slack: devops-alerts
+    notifications.argoproj.io/subscribe.on-sync-failed.slack: devops-alerts
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: odoo-hospital
+
+  source:
+    # Helm chart lives in the APP repo
+    repoURL: https://github.com/m-greeballah/odoo-18-hospital-demo.git
+    targetRevision: develop
+    path: helm/odoo-hospital
+    helm:
+      releaseName: odoo-hospital
+      # Values file lives in the GITOPS repo — use multiple sources
+      # (requires ArgoCD >= 2.6 with multiple sources feature)
+      valueFiles:
+        - $values/environments/values-test.yaml
+      parameters:
+        - name: odoo.image.tag
+          value: latest            # CI updates this via ArgoCD API
+
+  # Second source: the GitOps repo for values files
+  sources:
+    - repoURL: https://github.com/m-greeballah/odoo-18-hospital-demo.git
+      targetRevision: develop
+      path: helm/odoo-hospital
+      helm:
+        releaseName: odoo-hospital
+        valueFiles:
+          - $values/environments/values-test.yaml
+        parameters:
+          - name: odoo.image.tag
+            value: latest
+    - repoURL: https://github.com/m-greeballah/odoo18-gitops.git
+      targetRevision: main
+      ref: values                  # referenced as $values above
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: odoo-test
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+      allowEmpty: false
+    syncOptions:
+      - CreateNamespace=true
+      - PrunePropagationPolicy=foreground
+      - PruneLast=true
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m
+
+  revisionHistoryLimit: 5
